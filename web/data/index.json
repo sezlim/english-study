@@ -1,0 +1,296 @@
+{
+  "meta": {
+    "source_video": "video.mp4",
+    "duration_sec": 44227.12,
+    "duration_hms": "12:17:07",
+    "total_parts": 57,
+    "total_sentences": 3600
+  },
+  "parts": [
+    {
+      "part_id": "1-100",
+      "count": 100,
+      "file": "data/parts/1-100.json"
+    },
+    {
+      "part_id": "101-200",
+      "count": 100,
+      "file": "data/parts/101-200.json"
+    },
+    {
+      "part_id": "201-300",
+      "count": 100,
+      "file": "data/parts/201-300.json"
+    },
+    {
+      "part_id": "301-400",
+      "count": 100,
+      "file": "data/parts/301-400.json"
+    },
+    {
+      "part_id": "401-500",
+      "count": 100,
+      "file": "data/parts/401-500.json"
+    },
+    {
+      "part_id": "501-550",
+      "count": 50,
+      "file": "data/parts/501-550.json"
+    },
+    {
+      "part_id": "551-600",
+      "count": 50,
+      "file": "data/parts/551-600.json"
+    },
+    {
+      "part_id": "601-650",
+      "count": 50,
+      "file": "data/parts/601-650.json"
+    },
+    {
+      "part_id": "651-700",
+      "count": 50,
+      "file": "data/parts/651-700.json"
+    },
+    {
+      "part_id": "701-750",
+      "count": 50,
+      "file": "data/parts/701-750.json"
+    },
+    {
+      "part_id": "751-800",
+      "count": 50,
+      "file": "data/parts/751-800.json"
+    },
+    {
+      "part_id": "801-850",
+      "count": 50,
+      "file": "data/parts/801-850.json"
+    },
+    {
+      "part_id": "851-900",
+      "count": 50,
+      "file": "data/parts/851-900.json"
+    },
+    {
+      "part_id": "901-950",
+      "count": 50,
+      "file": "data/parts/901-950.json"
+    },
+    {
+      "part_id": "951-1000",
+      "count": 50,
+      "file": "data/parts/951-1000.json"
+    },
+    {
+      "part_id": "1001-1050",
+      "count": 50,
+      "file": "data/parts/1001-1050.json"
+    },
+    {
+      "part_id": "1051-1100",
+      "count": 50,
+      "file": "data/parts/1051-1100.json"
+    },
+    {
+      "part_id": "1101-1150",
+      "count": 50,
+      "file": "data/parts/1101-1150.json"
+    },
+    {
+      "part_id": "1151-1200",
+      "count": 50,
+      "file": "data/parts/1151-1200.json"
+    },
+    {
+      "part_id": "1201-1250",
+      "count": 50,
+      "file": "data/parts/1201-1250.json"
+    },
+    {
+      "part_id": "1251-1300",
+      "count": 50,
+      "file": "data/parts/1251-1300.json"
+    },
+    {
+      "part_id": "1301-1350",
+      "count": 50,
+      "file": "data/parts/1301-1350.json"
+    },
+    {
+      "part_id": "1351-1400",
+      "count": 50,
+      "file": "data/parts/1351-1400.json"
+    },
+    {
+      "part_id": "1401-1500",
+      "count": 100,
+      "file": "data/parts/1401-1500.json"
+    },
+    {
+      "part_id": "1501-1600",
+      "count": 100,
+      "file": "data/parts/1501-1600.json"
+    },
+    {
+      "part_id": "1601-1650",
+      "count": 50,
+      "file": "data/parts/1601-1650.json"
+    },
+    {
+      "part_id": "1651-1700",
+      "count": 50,
+      "file": "data/parts/1651-1700.json"
+    },
+    {
+      "part_id": "1701-1800",
+      "count": 100,
+      "file": "data/parts/1701-1800.json"
+    },
+    {
+      "part_id": "1801-1900",
+      "count": 100,
+      "file": "data/parts/1801-1900.json"
+    },
+    {
+      "part_id": "1901-1950",
+      "count": 50,
+      "file": "data/parts/1901-1950.json"
+    },
+    {
+      "part_id": "1951-2000",
+      "count": 50,
+      "file": "data/parts/1951-2000.json"
+    },
+    {
+      "part_id": "2001-2050",
+      "count": 50,
+      "file": "data/parts/2001-2050.json"
+    },
+    {
+      "part_id": "2051-2100",
+      "count": 50,
+      "file": "data/parts/2051-2100.json"
+    },
+    {
+      "part_id": "2101-2200",
+      "count": 100,
+      "file": "data/parts/2101-2200.json"
+    },
+    {
+      "part_id": "2201-2250",
+      "count": 50,
+      "file": "data/parts/2201-2250.json"
+    },
+    {
+      "part_id": "2251-2300",
+      "count": 50,
+      "file": "data/parts/2251-2300.json"
+    },
+    {
+      "part_id": "2301-2350",
+      "count": 50,
+      "file": "data/parts/2301-2350.json"
+    },
+    {
+      "part_id": "2351-2400",
+      "count": 50,
+      "file": "data/parts/2351-2400.json"
+    },
+    {
+      "part_id": "2401-2450",
+      "count": 50,
+      "file": "data/parts/2401-2450.json"
+    },
+    {
+      "part_id": "2451-2500",
+      "count": 50,
+      "file": "data/parts/2451-2500.json"
+    },
+    {
+      "part_id": "2501-2550",
+      "count": 50,
+      "file": "data/parts/2501-2550.json"
+    },
+    {
+      "part_id": "2551-2600",
+      "count": 50,
+      "file": "data/parts/2551-2600.json"
+    },
+    {
+      "part_id": "2601-2700",
+      "count": 100,
+      "file": "data/parts/2601-2700.json"
+    },
+    {
+      "part_id": "2701-2800",
+      "count": 100,
+      "file": "data/parts/2701-2800.json"
+    },
+    {
+      "part_id": "2801-2850",
+      "count": 50,
+      "file": "data/parts/2801-2850.json"
+    },
+    {
+      "part_id": "2851-2900",
+      "count": 50,
+      "file": "data/parts/2851-2900.json"
+    },
+    {
+      "part_id": "2901-2950",
+      "count": 50,
+      "file": "data/parts/2901-2950.json"
+    },
+    {
+      "part_id": "2951-3000",
+      "count": 50,
+      "file": "data/parts/2951-3000.json"
+    },
+    {
+      "part_id": "3001-3050",
+      "count": 50,
+      "file": "data/parts/3001-3050.json"
+    },
+    {
+      "part_id": "3051-3100",
+      "count": 50,
+      "file": "data/parts/3051-3100.json"
+    },
+    {
+      "part_id": "3101-3150",
+      "count": 50,
+      "file": "data/parts/3101-3150.json"
+    },
+    {
+      "part_id": "3151-3200",
+      "count": 50,
+      "file": "data/parts/3151-3200.json"
+    },
+    {
+      "part_id": "3201-3300",
+      "count": 100,
+      "file": "data/parts/3201-3300.json"
+    },
+    {
+      "part_id": "3301-3400",
+      "count": 100,
+      "file": "data/parts/3301-3400.json"
+    },
+    {
+      "part_id": "3401-3500",
+      "count": 100,
+      "file": "data/parts/3401-3500.json"
+    },
+    {
+      "part_id": "3501-3550",
+      "count": 50,
+      "file": "data/parts/3501-3550.json"
+    },
+    {
+      "part_id": "3551-3600",
+      "count": 50,
+      "file": "data/parts/3551-3600.json"
+    }
+  ]
+}

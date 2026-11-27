@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>영어 듣기 공부장</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="top">
+      <h1>영어 듣기 공부장</h1>
+      <button id="theme" aria-label="테마 전환">🌙</button>
+    </div>
+    <nav>
+      <button class="tab-btn active" data-tab="commute">출근길</button>
+      <button class="tab-btn" data-tab="quiz">문제</button>
+      <button class="tab-btn" data-tab="record">기록</button>
+    </nav>
+    <div class="settings">
+      <label>반복
+        <select id="repeat">
+          <option value="1">1회</option>
+          <option value="3">3회</option>
+          <option value="inf">무한</option>
+        </select>
+      </label>
+      <label>속도
+        <select id="speed">
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-commute" class="tab active">
+      <div class="row">
+        <label>범위 <select id="c-range"></select></label>
+        <label>생각 시간
+          <select id="c-think">
+            <option value="4">4초</option>
+            <option value="8" selected>8초</option>
+            <option value="12">12초</option>
+            <option value="16">16초</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="c-auto" checked> 자동 다음</label>
+      </div>
+      <div class="card">
+        <div class="meta" id="c-meta">시작을 누르면 랜덤 문장을 듣습니다</div>
+        <div class="status" id="c-status"></div>
+        <div class="en" id="c-en" hidden></div>
+        <div class="ko" id="c-ko" hidden></div>
+      </div>
+      <div class="controls grid3">
+        <button id="c-prev">◀ 이전</button>
+        <button id="c-start" class="primary">▶ 시작</button>
+        <button id="c-next">다음 ▶</button>
+        <button id="c-replay">↻ 다시 듣기</button>
+        <button id="c-stop">■ 정지</button>
+        <button id="c-bm">☆ 북마크</button>
+      </div>
+    </section>
+
+    <section id="tab-quiz" class="tab">
+      <div class="row">
+        <label>범위 <select id="q-range"></select></label>
+        <label>순서
+          <select id="q-order">
+            <option value="random">랜덤</option>
+            <option value="seq">순서대로</option>
+          </select>
+        </label>
+      </div>
+      <div class="card">
+        <div class="meta"><span id="q-num"></span> <span id="q-pos"></span></div>
+        <div class="en" id="q-en">범위를 고르고 '다음'을 누르세요</div>
+        <div class="ko" id="q-ko" hidden></div>
+      </div>
+      <div class="controls stack">
+        <button id="q-reveal" class="wide primary">정답 보기</button>
+        <button id="q-listen" class="wide" disabled>🔊 듣기 (정답을 본 뒤 가능)</button>
+        <div class="pair">
+          <button id="q-ok" class="good">맞음 ○</button>
+          <button id="q-ng" class="bad">틀림 ✕</button>
+        </div>
+        <div class="pair">
+          <button id="q-prev">이전</button>
+          <button id="q-next">다음</button>
+        </div>
+        <button id="q-bm" class="wide">☆ 북마크</button>
+      </div>
+      <p class="stats" id="q-stats"></p>
+    </section>
+
+    <section id="tab-record" class="tab">
+      <p class="stats" id="r-stat"></p>
+      <h3>북마크</h3>
+      <ul class="list" id="r-bm"></ul>
+      <h3>오답 노트</h3>
+      <ul class="list" id="r-wrong"></ul>
+      <div class="controls stack">
+        <button id="r-export">JSON 내보내기</button>
+        <label class="file-btn">JSON 불러오기<input type="file" id="r-import" accept="application/json"></label>
+        <button id="r-reset" class="bad">기록 초기화</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

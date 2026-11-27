@@ -1,0 +1,27 @@
+# Large source media & intermediate caches (not for GitHub)
+video.mp4
+audio.wav
+audio_48k_mono.mp3
+sample_3min.wav
+_cache/
+_cache_*/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# OS / Editor / Temporary files
+Thumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+*.bak
+*.log
+~$*
+.vscode/
+.idea/
+.env
+.env.*
