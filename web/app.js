@@ -1,6 +1,6 @@
 const KEY = "eng-study-v1";
 const $ = (s) => document.querySelector(s);
-const audio = new Audio();
+let audio = null;
 let items = [];
 const byId = new Map();
 let state = load();
@@ -10,6 +10,21 @@ let activeTab = "commute";
 let cQueue = [], cPos = -1;
 let qQueue = [], qPos = -1;
 let qStats = { right: 0, wrong: 0 };
+
+// 묶어 듣기(백그라운드 연속 재생) 상태
+let bundle = null; // { key, url, blob, segments: [{ item, start, end }], totalSec, count }
+let bIdx = -1;
+let bBuilding = false;
+const mp3Cache = new Map(); // url -> { bytes: Uint8Array, duration: number }
+const MP3_BITRATES = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+const MP3_SRS = [44100, 48000, 32000, 0];
+const SILENCE_FRAME = (() => {
+  // MPEG-1 Layer III, 64kbps CBR, 48kHz, Mono, 192 bytes = 24ms silence
+  const f = new Uint8Array(192);
+  f[0] = 0xff; f[1] = 0xfb; f[2] = 0x54; f[3] = 0xc4;
+  return f;
+})();
+let unlockUrl = null;
 
 function load() {
   try {
@@ -75,16 +90,31 @@ function fillRange(sel, parts) {
   sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
 }
 
+function isBundleMode() {
+  return $("#c-mode").value === "bundle";
+}
+
+function currentCommuteItem() {
+  if (isBundleMode()) return bundle && bIdx >= 0 ? bundle.segments[bIdx]?.item : null;
+  return cQueue[cPos] || null;
+}
+
 function stopAll() {
   session++;
-  audio.pause();
-  audio.onended = null;
+  bBuilding = false;
+  if (audio) {
+    audio.pause();
+    audio.onended = null;
+    audio.loop = false;
+  }
   if ("speechSynthesis" in window) speechSynthesis.cancel();
+  if ($("#c-start")) $("#c-start").textContent = "▶ 시작";
 }
 
 function playEnglish(item, token, done) {
   const R = repeatCount();
   let count = 0;
+  audio.loop = false;
   audio.src = item.audio;
   audio.playbackRate = speed();
   audio.onended = () => {
@@ -130,13 +160,308 @@ function toggleBm(item) {
 }
 
 function syncBm() {
-  const c = cQueue[cPos];
+  const c = currentCommuteItem();
   const q = qQueue[qPos];
   $("#c-bm").textContent = c && state.bookmarks.includes(c.id) ? "★ 북마크" : "☆ 북마크";
   $("#q-bm").textContent = q && state.bookmarks.includes(q.id) ? "★ 북마크" : "☆ 북마크";
 }
 
-// ── 출근길 모드 ──
+// ── MP3 프레임 파싱 & 묶음 생성 (백그라운드 연속 재생용) ──
+function stripMp3Frames(arrayBuffer) {
+  const buf = new Uint8Array(arrayBuffer);
+  let i = 0;
+  if (buf.length >= 10 && buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) {
+    const size =
+      ((buf[6] & 0x7f) << 21) |
+      ((buf[7] & 0x7f) << 14) |
+      ((buf[8] & 0x7f) << 7) |
+      (buf[9] & 0x7f);
+    i = 10 + size;
+  }
+  while (i + 4 <= buf.length && !(buf[i] === 0xff && (buf[i + 1] & 0xe0) === 0xe0)) i++;
+  if (i + 4 > buf.length) return { bytes: new Uint8Array(0), duration: 0 };
+
+  const end =
+    buf.length >= 128 &&
+    buf[buf.length - 128] === 0x54 &&
+    buf[buf.length - 127] === 0x41 &&
+    buf[buf.length - 126] === 0x47
+      ? buf.length - 128
+      : buf.length;
+
+  const frameLenAt = (pos) => {
+    const br = MP3_BITRATES[(buf[pos + 2] >> 4) & 0x0f] * 1000;
+    const sr = MP3_SRS[(buf[pos + 2] >> 2) & 0x03];
+    const pad = (buf[pos + 2] >> 1) & 0x01;
+    if (!br || !sr) return { len: 0, sr: 48000 };
+    return { len: Math.floor((144 * br) / sr) + pad, sr };
+  };
+
+  // 첫 프레임에 Xing / Info 헤더가 있으면 제거 (브라우저가 첫 문장 길이로 오인하는 것 방지)
+  const first = frameLenAt(i);
+  if (first.len > 0 && i + first.len <= end) {
+    let hasMeta = false;
+    const limit = Math.min(i + first.len - 4, i + 64);
+    for (let p = i + 4; p <= limit; p++) {
+      if (
+        (buf[p] === 0x49 && buf[p + 1] === 0x6e && buf[p + 2] === 0x66 && buf[p + 3] === 0x6f) || // Info
+        (buf[p] === 0x58 && buf[p + 1] === 0x69 && buf[p + 2] === 0x6e && buf[p + 3] === 0x67)    // Xing
+      ) {
+        hasMeta = true;
+        break;
+      }
+    }
+    if (hasMeta) i += first.len;
+  }
+
+  let pos = i;
+  let frames = 0;
+  let sr = 48000;
+  while (pos + 4 <= end && buf[pos] === 0xff && (buf[pos + 1] & 0xe0) === 0xe0) {
+    const f = frameLenAt(pos);
+    if (!f.len || pos + f.len > end) break;
+    sr = f.sr;
+    pos += f.len;
+    frames++;
+  }
+  return { bytes: buf.subarray(i, pos), duration: (frames * 1152) / sr };
+}
+
+function makeSilence(seconds) {
+  const frames = Math.max(1, Math.round(seconds / 0.024));
+  const out = new Uint8Array(frames * SILENCE_FRAME.length);
+  for (let k = 0; k < frames; k++) out.set(SILENCE_FRAME, k * SILENCE_FRAME.length);
+  return { bytes: out, duration: frames * 0.024 };
+}
+
+async function fetchMp3Frames(url) {
+  if (mp3Cache.has(url)) return mp3Cache.get(url);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const parsed = stripMp3Frames(await res.arrayBuffer());
+  if (mp3Cache.size > 400) mp3Cache.clear();
+  mp3Cache.set(url, parsed);
+  return parsed;
+}
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`
+    : `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function bundleKey() {
+  return [$("#c-range").value, $("#c-bundle-min").value, $("#c-order").value, $("#repeat").value].join("|");
+}
+
+function clearBundle() {
+  if (bundle?.url) URL.revokeObjectURL(bundle.url);
+  bundle = null;
+  bIdx = -1;
+  $("#c-download").disabled = true;
+}
+
+function syncCommuteModeUI() {
+  const isB = isBundleMode();
+  $("#c-bundle-opts").hidden = !isB;
+  $("#c-single-opts").hidden = isB;
+  $("#c-bundle-actions").hidden = !isB;
+  $("#c-player").hidden = !isB;
+  if (isB) {
+    $("#c-meta").textContent = bundle
+      ? `${bundle.count}문장 묶음 준비됨 (총 ${formatTime(bundle.totalSec)})`
+      : "시작을 누르면 MP3를 하나로 묶어 백그라운드에서도 끊김 없이 듣습니다";
+  } else {
+    $("#c-meta").textContent = "시작을 누르면 랜덤 문장을 듣습니다";
+  }
+}
+
+function unlockAudio() {
+  if (!unlockUrl) {
+    const s = makeSilence(0.2);
+    unlockUrl = URL.createObjectURL(new Blob([s.bytes], { type: "audio/mpeg" }));
+  }
+  audio.loop = false;
+  audio.src = unlockUrl;
+  audio.play().catch(() => {});
+}
+
+function updateBundleDisplay(force = false) {
+  if (!bundle || !isBundleMode() || activeTab !== "commute") return;
+  const t = audio.currentTime || 0;
+  const segs = bundle.segments;
+  let idx = bIdx;
+  if (idx < 0 || idx >= segs.length || t < segs[idx].start || t >= segs[idx].end) {
+    let lo = 0, hi = segs.length - 1;
+    idx = segs.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (t < segs[mid].start) hi = mid - 1;
+      else if (t >= segs[mid].end) lo = mid + 1;
+      else { idx = mid; break; }
+    }
+  }
+  const changed = idx !== bIdx || force;
+  bIdx = idx;
+  const seg = segs[idx];
+  if (!seg) return;
+  const item = seg.item;
+  const stateLabel = audio.paused ? "⏸ 일시정지" : "🎧 백그라운드 연속 재생 중";
+  $("#c-status").textContent = `${stateLabel} · ${formatTime(t)} / ${formatTime(bundle.totalSec)}`;
+  if (changed) {
+    $("#c-meta").textContent = `${item.id}번 · ${item.part} (${idx + 1}/${segs.length})`;
+    $("#c-en").textContent = item.en;
+    $("#c-ko").textContent = item.ko;
+    $("#c-en").hidden = false;
+    $("#c-ko").hidden = false;
+    syncBm();
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `${item.id}번 · ${item.en}`,
+        artist: item.ko,
+        album: `출근길 묶음 (${idx + 1}/${segs.length})`,
+      });
+    }
+  }
+}
+
+function bJump(delta) {
+  if (!bundle || !bundle.segments.length) return;
+  const next = Math.max(0, Math.min(bundle.segments.length - 1, (bIdx < 0 ? 0 : bIdx) + delta));
+  audio.currentTime = bundle.segments[next].start;
+  updateBundleDisplay(true);
+  if (audio.paused) audio.play().catch(() => {});
+}
+
+async function startBundle(forceRebuild = false) {
+  if (bBuilding) return;
+  const key = bundleKey();
+  if (!forceRebuild && bundle && bundle.key === key && audio.src === bundle.url) {
+    if (audio.paused) {
+      audio.playbackRate = speed();
+      audio.play().catch(() => {});
+      $("#c-start").textContent = "⏸ 일시정지";
+    } else {
+      audio.pause();
+      $("#c-start").textContent = "▶ 계속 듣기";
+    }
+    updateBundleDisplay(true);
+    return;
+  }
+
+  const listPool = pool($("#c-range").value);
+  if (!listPool.length) {
+    $("#c-status").textContent = "선택한 범위에 문장이 없습니다";
+    return;
+  }
+
+  stopAll();
+  const token = session;
+  bBuilding = true;
+  unlockAudio();
+
+  const ordered = $("#c-order").value === "random" ? shuffle(listPool) : [...listPool];
+  const targetMin = Number($("#c-bundle-min").value);
+  const repVal = $("#repeat").value;
+  const rep = repVal === "inf" ? 1 : Number(repVal);
+  // 범위 전체 선택 시 모바일 메모리 안전 상한(90분) 적용
+  const maxSec = targetMin > 0 ? targetMin * 60 : 90 * 60;
+
+  const picked = [];
+  let est = 0;
+  for (const it of ordered) {
+    const segEst = (it.duration || 12) * rep + (rep - 1) * 0.4 + 0.8;
+    if (picked.length > 0 && est + segEst > maxSec) break;
+    picked.push(it);
+    est += segEst;
+  }
+
+  $("#c-en").hidden = true;
+  $("#c-ko").hidden = true;
+  $("#c-meta").textContent = `${picked.length}문장 묶음 생성 중 (예상 ${formatTime(est)})`;
+  $("#c-status").textContent = `📦 MP3 묶는 중... 0 / ${picked.length}`;
+  $("#c-download").disabled = true;
+
+  const gapRepeat = makeSilence(0.4);
+  const gapItem = makeSilence(0.8);
+  const fetched = new Array(picked.length);
+  let doneCnt = 0;
+
+  try {
+    const BATCH = 8;
+    for (let i = 0; i < picked.length; i += BATCH) {
+      if (token !== session) return;
+      const slice = picked.slice(i, i + BATCH);
+      const res = await Promise.all(slice.map((it) => fetchMp3Frames(it.audio)));
+      for (let j = 0; j < res.length; j++) fetched[i + j] = res[j];
+      doneCnt += res.length;
+      $("#c-status").textContent = `📦 MP3 묶는 중... ${doneCnt} / ${picked.length}`;
+    }
+    if (token !== session) return;
+
+    const chunks = [];
+    const segments = [];
+    let cursor = 0;
+    for (let i = 0; i < picked.length; i++) {
+      const f = fetched[i];
+      if (!f || !f.bytes.length) continue;
+      const start = cursor;
+      for (let r = 0; r < rep; r++) {
+        chunks.push(f.bytes);
+        cursor += f.duration;
+        if (r + 1 < rep) {
+          chunks.push(gapRepeat.bytes);
+          cursor += gapRepeat.duration;
+        }
+      }
+      chunks.push(gapItem.bytes);
+      cursor += gapItem.duration;
+      segments.push({ item: picked[i], start, end: cursor });
+    }
+
+    clearBundle();
+    const blob = new Blob(chunks, { type: "audio/mpeg" });
+    const url = URL.createObjectURL(blob);
+    bundle = { key, url, blob, segments, totalSec: cursor, count: segments.length };
+    bIdx = 0;
+    bBuilding = false;
+    $("#c-download").disabled = false;
+
+    audio.loop = repVal === "inf";
+    audio.src = url;
+    audio.playbackRate = speed();
+    audio.onended = () => {
+      if (token !== session) return;
+      $("#c-start").textContent = "▶ 다시 듣기";
+      $("#c-status").textContent = `✅ 묶음 재생 완료 (${bundle.count}문장 · ${formatTime(bundle.totalSec)})`;
+    };
+    try {
+      await audio.play();
+      $("#c-start").textContent = "⏸ 일시정지";
+    } catch {
+      $("#c-start").textContent = "▶ 재생";
+    }
+    updateBundleDisplay(true);
+  } catch (e) {
+    bBuilding = false;
+    $("#c-status").textContent = "MP3 묶기 실패: 네트워크를 확인해 주세요";
+  }
+}
+
+function downloadBundle() {
+  if (!bundle?.url) return;
+  const a = document.createElement("a");
+  a.href = bundle.url;
+  const rangeName = $("#c-range").value.replace(/[^a-zA-Z0-9_-]/g, "_");
+  a.download = `commute-${rangeName}-${bundle.count}문장.mp3`;
+  a.click();
+}
+
+// ── 출근길 모드 (한 문장씩) ──
 function cLoad() {
   cQueue = shuffle(pool($("#c-range").value));
   cPos = -1;
@@ -301,17 +626,95 @@ function switchTab(name) {
   if (name === "record") renderRecord();
 }
 
+function cNextAction() {
+  if (isBundleMode()) {
+    if (bundle) bJump(1);
+    else startBundle();
+  } else {
+    cGo(1);
+    cPlay();
+  }
+}
+
+function cPrevAction() {
+  if (isBundleMode()) {
+    if (bundle) bJump(-1);
+    else startBundle();
+  } else {
+    cGo(-1);
+    cPlay();
+  }
+}
+
+function cReplayAction() {
+  if (isBundleMode()) {
+    if (bundle) bJump(0);
+    else startBundle();
+  } else {
+    if (cPos < 0) cGo(1);
+    cPlay();
+  }
+}
+
 function bind() {
   document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
   $("#speed").addEventListener("change", () => (audio.playbackRate = speed()));
+  $("#repeat").addEventListener("change", () => {
+    if (isBundleMode() && bundle) audio.loop = $("#repeat").value === "inf";
+  });
 
-  $("#c-range").addEventListener("change", () => { stopAll(); cLoad(); });
-  $("#c-start").addEventListener("click", () => { if (cPos < 0) cGo(1); cPlay(); });
-  $("#c-next").addEventListener("click", () => { cGo(1); cPlay(); });
-  $("#c-prev").addEventListener("click", () => { cGo(-1); cPlay(); });
-  $("#c-replay").addEventListener("click", () => { if (cPos < 0) cGo(1); cPlay(); });
-  $("#c-stop").addEventListener("click", () => { stopAll(); $("#c-status").textContent = "정지됨"; });
-  $("#c-bm").addEventListener("click", () => toggleBm(cQueue[cPos]));
+  $("#c-mode").addEventListener("change", () => {
+    stopAll();
+    syncCommuteModeUI();
+    $("#c-status").textContent = "";
+    $("#c-en").hidden = true;
+    $("#c-ko").hidden = true;
+    syncBm();
+  });
+
+  const onBundleOptChange = () => {
+    stopAll();
+    cLoad();
+    if (isBundleMode()) {
+      $("#c-status").textContent = "설정이 변경되었습니다. 시작을 누르면 새로 묶습니다";
+    }
+  };
+  $("#c-range").addEventListener("change", onBundleOptChange);
+  $("#c-bundle-min").addEventListener("change", onBundleOptChange);
+  $("#c-order").addEventListener("change", onBundleOptChange);
+
+  $("#c-start").addEventListener("click", () => {
+    if (isBundleMode()) startBundle(false);
+    else { if (cPos < 0) cGo(1); cPlay(); }
+  });
+  $("#c-next").addEventListener("click", cNextAction);
+  $("#c-prev").addEventListener("click", cPrevAction);
+  $("#c-replay").addEventListener("click", cReplayAction);
+  $("#c-stop").addEventListener("click", () => {
+    stopAll();
+    if (isBundleMode() && bundle) {
+      audio.currentTime = 0;
+      bIdx = 0;
+    }
+    $("#c-status").textContent = "정지됨";
+  });
+  $("#c-bm").addEventListener("click", () => toggleBm(currentCommuteItem()));
+  $("#c-rebuild").addEventListener("click", () => startBundle(true));
+  $("#c-download").addEventListener("click", downloadBundle);
+
+  audio.addEventListener("timeupdate", () => updateBundleDisplay(false));
+  audio.addEventListener("play", () => {
+    if (isBundleMode() && bundle && activeTab === "commute") {
+      $("#c-start").textContent = "⏸ 일시정지";
+      updateBundleDisplay(true);
+    }
+  });
+  audio.addEventListener("pause", () => {
+    if (isBundleMode() && bundle && activeTab === "commute" && !audio.ended) {
+      $("#c-start").textContent = "▶ 계속 듣기";
+      updateBundleDisplay(true);
+    }
+  });
 
   $("#q-range").addEventListener("change", () => { qLoad(); qGo(1); });
   $("#q-order").addEventListener("change", () => { qLoad(); qGo(1); });
@@ -337,22 +740,24 @@ function bind() {
     if (e.code === "Space") {
       if (e.target.tagName === "BUTTON") return;
       e.preventDefault();
-      if (audio.paused) audio.play().catch(() => {});
+      if (activeTab === "commute" && isBundleMode() && !bundle) startBundle(false);
+      else if (audio.paused) audio.play().catch(() => {});
       else audio.pause();
     } else if (e.key === "ArrowRight") {
-      if (activeTab === "commute") { cGo(1); cPlay(); }
+      if (activeTab === "commute") cNextAction();
       else if (activeTab === "quiz") qGo(1);
     } else if (e.key === "ArrowLeft") {
-      if (activeTab === "commute") { cGo(-1); cPlay(); }
+      if (activeTab === "commute") cPrevAction();
       else if (activeTab === "quiz") qGo(-1);
     } else if (e.key.toLowerCase() === "r") {
-      if (activeTab === "commute") cPlay();
+      if (activeTab === "commute") cReplayAction();
       else if (activeTab === "quiz") qListen();
     }
   });
 }
 
 async function init() {
+  audio = $("#c-player");
   initTheme();
   const idx = await (await fetch("data/index.json")).json();
   const parts = await Promise.all(idx.parts.map((p) => fetch(p.file).then((r) => r.json())));
@@ -361,14 +766,20 @@ async function init() {
   fillRange($("#c-range"), idx.parts);
   fillRange($("#q-range"), idx.parts);
   bind();
+  syncCommuteModeUI();
   qShowStats();
   if ("mediaSession" in navigator) {
+    navigator.mediaSession.setActionHandler("play", () => {
+      if (activeTab === "commute" && isBundleMode() && !bundle) startBundle(false);
+      else audio.play().catch(() => {});
+    });
+    navigator.mediaSession.setActionHandler("pause", () => audio.pause());
     navigator.mediaSession.setActionHandler("nexttrack", () => {
-      if (activeTab === "commute") { cGo(1); cPlay(); }
+      if (activeTab === "commute") cNextAction();
       else if (activeTab === "quiz") qGo(1);
     });
     navigator.mediaSession.setActionHandler("previoustrack", () => {
-      if (activeTab === "commute") { cGo(-1); cPlay(); }
+      if (activeTab === "commute") cPrevAction();
       else if (activeTab === "quiz") qGo(-1);
     });
   }

@@ -59,6 +59,7 @@ main {
 .tab.active { display: block; }
 
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; font-size: 14px; }
+.row[hidden] { display: none; }
 .row .check { grid-column: span 2; }
 .row label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .row select { flex: 1; min-width: 0; }
@@ -88,8 +89,11 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .status { font-size: 15px; text-align: center; color: var(--accent); min-height: 22px; font-weight: 600; }
 .en { font-size: 21px; font-weight: 700; text-align: center; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
 .ko { font-size: 17px; text-align: center; color: var(--ko); line-height: 1.55; word-break: keep-all; }
+#c-player { width: 100%; margin-top: 4px; }
+#c-player[hidden] { display: none; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+.controls[hidden] { display: none; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); }
 .controls.stack { flex-direction: column; align-items: stretch; }
 .controls.stack button, .controls.stack .pair button { padding: 13px 10px; font-size: 16px; }

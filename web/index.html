@@ -40,6 +40,30 @@
     <section id="tab-commute" class="tab active">
       <div class="row">
         <label>범위 <select id="c-range"></select></label>
+        <label>방식
+          <select id="c-mode">
+            <option value="bundle" selected>묶어 듣기 (백그라운드)</option>
+            <option value="single">한 문장씩 (한글 TTS)</option>
+          </select>
+        </label>
+      </div>
+      <div class="row" id="c-bundle-opts">
+        <label>묶음 길이
+          <select id="c-bundle-min">
+            <option value="15">약 15분</option>
+            <option value="30" selected>약 30분</option>
+            <option value="60">약 60분</option>
+            <option value="0">범위 전체</option>
+          </select>
+        </label>
+        <label>순서
+          <select id="c-order">
+            <option value="random" selected>랜덤</option>
+            <option value="seq">순서대로</option>
+          </select>
+        </label>
+      </div>
+      <div class="row" id="c-single-opts" hidden>
         <label>생각 시간
           <select id="c-think">
             <option value="4">4초</option>
@@ -51,10 +75,11 @@
         <label class="check"><input type="checkbox" id="c-auto" checked> 자동 다음</label>
       </div>
       <div class="card">
-        <div class="meta" id="c-meta">시작을 누르면 랜덤 문장을 듣습니다</div>
+        <div class="meta" id="c-meta">시작을 누르면 MP3를 하나로 묶어 백그라운드에서도 끊김 없이 듣습니다</div>
         <div class="status" id="c-status"></div>
         <div class="en" id="c-en" hidden></div>
         <div class="ko" id="c-ko" hidden></div>
+        <audio id="c-player" controls playsinline hidden></audio>
       </div>
       <div class="controls grid3">
         <button id="c-prev">◀ 이전</button>
@@ -63,6 +88,10 @@
         <button id="c-replay">↻ 다시 듣기</button>
         <button id="c-stop">■ 정지</button>
         <button id="c-bm">☆ 북마크</button>
+      </div>
+      <div class="controls stack" id="c-bundle-actions">
+        <button id="c-rebuild">🔀 새 묶음 만들기</button>
+        <button id="c-download" disabled>⬇ 묶음 MP3 저장</button>
       </div>
     </section>
 
