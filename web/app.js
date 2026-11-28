@@ -340,8 +340,18 @@ function bJump(delta) {
 async function startBundle(forceRebuild = false) {
   if (bBuilding) return;
   const key = bundleKey();
-  if (!forceRebuild && bundle && bundle.key === key && audio.src === bundle.url) {
-    if (audio.paused) {
+  if (!forceRebuild && bundle && bundle.key === key) {
+    if (audio.src !== bundle.url) {
+      audio.src = bundle.url;
+      audio.loop = $("#repeat").value === "inf";
+      audio.playbackRate = speed();
+      audio.onended = () => {
+        $("#c-start").textContent = "▶ 다시 듣기";
+        $("#c-status").textContent = `✅ 묶음 재생 완료 (${bundle.count}문장 · ${formatTime(bundle.totalSec)})`;
+      };
+      audio.play().catch(() => {});
+      $("#c-start").textContent = "⏸ 일시정지";
+    } else if (audio.paused) {
       audio.playbackRate = speed();
       audio.play().catch(() => {});
       $("#c-start").textContent = "⏸ 일시정지";
@@ -702,8 +712,10 @@ function bind() {
   $("#c-rebuild").addEventListener("click", () => startBundle(true));
   $("#c-download").addEventListener("click", downloadBundle);
 
+  audio.addEventListener("loadedmetadata", () => (audio.playbackRate = speed()));
   audio.addEventListener("timeupdate", () => updateBundleDisplay(false));
   audio.addEventListener("play", () => {
+    audio.playbackRate = speed();
     if (isBundleMode() && bundle && activeTab === "commute") {
       $("#c-start").textContent = "⏸ 일시정지";
       updateBundleDisplay(true);
